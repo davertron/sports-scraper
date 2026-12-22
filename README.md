@@ -159,6 +159,8 @@ graph LR
    - `scrapeDruckermanGames.ts` - Scrapes Druckerman team data
    - `scrapeIcePackGames.ts` - Scrapes Ice Pack team data  
    - `scrapeBigFatNerdsGames.ts` - Scrapes Big Fat Nerds team data
+   - `scrapeStickAndPuck.ts` - Scrapes open stick and puck sessions at Cairns, Essex and Leddy Park
+   - `rinkSchedules.ts` - Cairns and Essex schedule fetchers shared by the Druckerman and stick and puck scrapers
 
 2. **Data Processing** (`src/scrapeAndUpload.ts`)
    - Combines data from all scrapers
@@ -200,6 +202,8 @@ sports-scraper/
 │   │   ├── scrapeDruckermanGames.ts
 │   │   ├── scrapeIcePackGames.ts
 │   │   ├── scrapeBigFatNerdsGames.ts
+│   │   ├── scrapeStickAndPuck.ts
+│   │   ├── rinkSchedules.ts
 │   │   └── s3.ts            # S3 upload/download utilities (aws4fetch)
 │   ├── scrapeAndUpload.ts   # Main scraping orchestration
 │   └── generateCalendar.ts # Calendar generation
@@ -350,7 +354,7 @@ that ended the previous April.
 
 **Fix**: the window is now computed from `Temporal.Now.plainDateISO(...)` each run
 (Sept 1 - Apr 1, flipping to the next season in July) instead of being hardcoded -- see the
-`GOTCHA` comment in [`scrapeDruckermanGames.ts`](src/utils/scrapeDruckermanGames.ts). It's
+`GOTCHA` comment in [`rinkSchedules.ts`](src/utils/rinkSchedules.ts). It's
 anchored to the season's *start*, not to a rolling "N months from today" window, because
 `scrapeAndUpload.ts` fully replaces the stored game data each run rather than merging with
 history -- a window that rolls forward with today would drop early-season games (and their

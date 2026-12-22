@@ -64,6 +64,12 @@ test("generateICS formats Big Fat Nerds games with opponent and includes the Tre
   assert.match(ics, /Tree Farm Map: https:\/\/s3\.us-east-1\.amazonaws\.com\/files\.davertron\.com\/treefarm_map\.jpg/);
 });
 
+test("generateICS formats stick and puck sessions with the rink and no opponent or Tree Farm Map link", () => {
+  const ics = generateICS("Schedule", [makeGame({ team: "Stick and Puck", rink: "Leddy" })]);
+  assert.match(ics, /SUMMARY:🏒 Leddy - Stick and Puck\r\n/);
+  assert.doesNotMatch(ics, /Tree Farm Map/);
+});
+
 test("generateICS treats an unrecognized team like Big Fat Nerds (default branch)", () => {
   const ics = generateICS("Schedule", [makeGame({ team: "Some New League", rink: "Field 1", opponent: "Rivals" })]);
   assert.match(ics, /SUMMARY:⚽ Field 1 - Some New League vs Rivals/);

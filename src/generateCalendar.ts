@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { Game } from "./types.ts";
+import { STICK_AND_PUCK } from "./types.ts";
 import { uploadCalendarToS3 } from "./utils/s3.ts";
 import { fetchWithRetry } from "./utils/fetchWithRetry.ts";
 
@@ -40,6 +41,9 @@ export function generateICS(calendarName: string, games: Game[]): string {
         break;
       case "Druckerman":
         summary = `🏒 ${game.rink} - ${game.team} Skate`;
+        break;
+      case STICK_AND_PUCK:
+        summary = `🏒 ${game.rink} - ${game.team}`;
         break;
       case "Big Fat Nerds":
       default:
@@ -91,17 +95,22 @@ async function main() {
     const druckermanGames = games.filter(game => game.team === "Druckerman");
     const bigFatNerdsGames = games.filter(game => game.team === "Big Fat Nerds");
 
+    const stickAndPuckSessions = games.filter(game => game.team === STICK_AND_PUCK);
+
     const icePackCalendar = generateICS("Ice Pack Schedule", icePackGames);
     const druckermanCalendar = generateICS("Druckerman Schedule", druckermanGames);
     const bigFatNerdsCalendar = generateICS("Big Fat Nerds Schedule", bigFatNerdsGames);
+    const stickAndPuckCalendar = generateICS("Stick and Puck Schedule", stickAndPuckSessions);
 
     const icePackKey = "hockey-calendar/ice-pack-schedule.ics";
     const druckermanKey = "hockey-calendar/druckerman-schedule.ics";
     const bigFatNerdsKey = "hockey-calendar/big-fat-nerds-schedule.ics";
+    const stickAndPuckKey = "hockey-calendar/stick-and-puck-schedule.ics";
 
     const icePackUploaded = await uploadCalendarToS3(icePackCalendar, icePackKey);
     const druckermanUploaded = await uploadCalendarToS3(druckermanCalendar, druckermanKey); 
     const bigFatNerdsUploaded = await uploadCalendarToS3(bigFatNerdsCalendar, bigFatNerdsKey);
+    const stickAndPuckUploaded = await uploadCalendarToS3(stickAndPuckCalendar, stickAndPuckKey);
 
     if (icePackUploaded) {
       console.log("Successfully uploaded new ice pack calendar to S3");
@@ -119,6 +128,12 @@ async function main() {
       console.log("Successfully uploaded new big fat nerds calendar to S3");
     } else {
       console.log("Big fat nerds calendar unchanged, no upload needed");
+    }
+
+    if (stickAndPuckUploaded) {
+      console.log("Successfully uploaded new stick and puck calendar to S3");
+    } else {
+      console.log("Stick and puck calendar unchanged, no upload needed");
     }
   } catch (error) {
     console.error("Error in calendar generation process:", error);

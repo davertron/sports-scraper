@@ -9,6 +9,7 @@ permalink: /sports/index.html
     --ice-pack-color: #3185FC;
     --druckerman-color: #EE964B;
     --big-fat-nerds-color: #EFBCD5;
+    --stick-and-puck-color: #7BC47F;
   }
 
   .day-names {
@@ -27,8 +28,7 @@ permalink: /sports/index.html
       display: flex;
       flex-direction: row;
       justify-content: space-between;
-      height: 100px;
-      overflow: hidden;
+      min-height: 100px;
   }
 
   .day-container {
@@ -64,6 +64,10 @@ permalink: /sports/index.html
       background-color: var(--big-fat-nerds-color);
     }
 
+    &.stick-and-puck {
+      background-color: var(--stick-and-puck-color);
+    }
+
     &.cancelled {
       background-color: #ccc;
       color: #666;
@@ -89,6 +93,10 @@ permalink: /sports/index.html
 
   tr.big-fat-nerds td:first-child {
     border-left: 4px solid var(--big-fat-nerds-color);
+  }
+
+  tr.stick-and-puck td:first-child {
+    border-left: 4px solid var(--stick-and-puck-color);
   }
 
   thead tr {
@@ -128,7 +136,7 @@ permalink: /sports/index.html
                 <div class="day-date">{{ day.dayOfMonth }}</div>
                 {% for game in day.games %}
                     <div class="game-container {{ game.teamClass }} {{ 'calendar-past-game' if day.isPast else '' }} {{ 'cancelled' if game.cancelled else '' }}" title="{{ game.rink }}">
-                        {{ game.time }} - {{ game.team }}
+                        {{ game.time }} - {{ game.label }}
                     </div>
                 {% endfor %}
             </div>
