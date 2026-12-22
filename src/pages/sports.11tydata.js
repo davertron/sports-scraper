@@ -80,6 +80,9 @@ export default async function () {
         .map((game) => ({
           ...game,
           teamClass: teamClass(game.team),
+          // Which rink matters most for stick and puck, and there can be
+          // several a day, so show it rather than hiding it in the tooltip.
+          label: game.team === "Stick and Puck" ? `${game.rink} S&P` : game.team,
           time: formatTime(new Date(game.eventStartTime)),
         })),
     });

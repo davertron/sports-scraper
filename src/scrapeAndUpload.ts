@@ -1,18 +1,20 @@
 import { fileURLToPath } from "node:url";
 import { scrapeDruckermanGames } from "./utils/scrapeDruckermanGames.ts";
 import { scrapeIcePackGames } from "./utils/scrapeIcePackGames.ts";
+import { scrapeStickAndPuck } from "./utils/scrapeStickAndPuck.ts";
 import { uploadToS3 } from "./utils/s3.ts";
 import { scrapeBigFatNerdsGames } from "./utils/scrapeBigFatNerdsGames.ts";
 
 async function main() {
   try {
     console.log("Starting hockey data scrape...");
-    const [dGames, iGames, bfngGames] = await Promise.all([
+    const [dGames, iGames, bfngGames, stickAndPuck] = await Promise.all([
       scrapeDruckermanGames(),
       scrapeIcePackGames(),
       scrapeBigFatNerdsGames(),
+      scrapeStickAndPuck(),
     ]);
-    const games = [...dGames, ...iGames, ...bfngGames];
+    const games = [...dGames, ...iGames, ...bfngGames, ...stickAndPuck];
     console.log(`Successfully scraped ${games.length} games`);
 
     console.log("Games:", games);
