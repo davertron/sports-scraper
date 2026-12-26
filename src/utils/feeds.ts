@@ -31,7 +31,14 @@ export const FEEDS = [
     sourceIdPrefix: "icepack-",
     paused: true, // Not currently playing
   },
-  { id: "druckerman-cairns", team: "Druckerman", source: "Cairns", url: CAIRNS_URL, sourceIdPrefix: "cairns-" },
+  {
+    id: "druckerman-cairns",
+    team: "Druckerman",
+    source: "Cairns",
+    url: CAIRNS_URL,
+    sourceIdPrefix: "cairns-",
+    paused: true, // Usually spring/summer only
+  },
   { id: "druckerman-essex", team: "Druckerman", source: "Essex", url: ESSEX_URL, sourceIdPrefix: "essex-" },
   {
     id: "big-fat-nerds",
