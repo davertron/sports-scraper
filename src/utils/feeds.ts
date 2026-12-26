@@ -12,6 +12,9 @@ export type Feed = {
   // Every game from this feed has a sourceId starting with this. It's how we
   // find a feed's games in previously stored data.
   sourceIdPrefix: string;
+  // Set to true to stop scraping this feed, e.g. in the off-season. Its
+  // already stored games stay on the schedule, and the page marks it paused.
+  paused?: boolean;
 };
 
 const CAIRNS_URL = "https://cairnsarena.finnlyconnect.com/schedule/460";
@@ -26,6 +29,7 @@ export const FEEDS = [
     source: "Full Stride",
     url: "https://fullstridestaging.com/schedule_nf.php?league=1&programme_abbr=SDU",
     sourceIdPrefix: "icepack-",
+    paused: true, // Not currently playing
   },
   { id: "druckerman-cairns", team: "Druckerman", source: "Cairns", url: CAIRNS_URL, sourceIdPrefix: "cairns-" },
   { id: "druckerman-essex", team: "Druckerman", source: "Essex", url: ESSEX_URL, sourceIdPrefix: "essex-" },
@@ -35,6 +39,7 @@ export const FEEDS = [
     source: "Social Sports VT",
     url: "https://www.socialsportsvt.com/summer-coed-schedule--results--and-standings#Schedule",
     sourceIdPrefix: "bigfatnerds-",
+    paused: true, // Spring/summer only
   },
   { id: "stick-and-puck-cairns", team: "Stick and Puck", source: "Cairns", url: CAIRNS_URL, sourceIdPrefix: "stickandpuck-cairns-" },
   { id: "stick-and-puck-essex", team: "Stick and Puck", source: "Essex", url: ESSEX_URL, sourceIdPrefix: "stickandpuck-essex-" },
@@ -48,6 +53,9 @@ export const FEEDS = [
 ] as const satisfies readonly Feed[];
 
 export type FeedId = (typeof FEEDS)[number]["id"];
+
+// FEEDS as plain feeds, for code that doesn't care about the exact values.
+export type KnownFeed = Feed & { id: FeedId };
 
 export type FeedStatus = {
   // Whether the most recent scrape of this feed worked.

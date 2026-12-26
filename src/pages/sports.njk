@@ -113,6 +113,10 @@ permalink: /sports/index.html
     text-align: left;
   }
 
+  .paused-feed {
+    color: #666;
+  }
+
   .scrape-failed {
     color: #b00020;
     font-size: 0.85em;
@@ -201,12 +205,13 @@ permalink: /sports/index.html
   </thead>
   <tbody>
     {% for feed in feeds %}
-        <tr class="{{ feed.teamClass }}">
+        <tr class="{{ feed.teamClass }}{{ ' paused-feed' if feed.paused else '' }}">
             <td>{{ feed.team }}</td>
             <td><a href="{{ feed.url }}" target="_blank" rel="noopener" class="underline">{{ feed.source }}</a></td>
             <td>{{ feed.upcoming }}</td>
             <td>
-              {% if feed.lastScraped %}{{ feed.lastScraped }} (<span class="timestamp">{{ feed.lastScrapedISO }}</span>){% else %}Not recorded yet{% endif %}
+              {% if feed.paused %}Paused{% if feed.lastScraped %}, last scraped {{ feed.lastScraped }}{% endif %}
+              {% elif feed.lastScraped %}{{ feed.lastScraped }} (<span class="timestamp">{{ feed.lastScrapedISO }}</span>){% else %}Not recorded yet{% endif %}
               {% if feed.failedAt %}<div class="scrape-failed">Couldn't update on {{ feed.failedAt }}, showing older data</div>{% endif %}
             </td>
         </tr>

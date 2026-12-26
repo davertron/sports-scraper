@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import type { Game } from "./types.ts";
-import { FEEDS } from "./utils/feeds.ts";
 import type { ScrapeStatus } from "./utils/feeds.ts";
 import { scrapeFeeds } from "./utils/scrapeFeeds.ts";
 import type { Scrapers } from "./utils/scrapeFeeds.ts";
@@ -29,7 +28,7 @@ const scrapers: Scrapers = {
 async function main() {
   try {
     console.log("Starting hockey data scrape...");
-    const { games, status, failed } = await scrapeFeeds(scrapers, {
+    const { games, status, failed, allFailed } = await scrapeFeeds(scrapers, {
       loadGames: async () => await getFromS3("hockey-games/latest.json") as Game[],
       loadStatus: async () => await getFromS3(STATUS_KEY) as ScrapeStatus,
     });
@@ -60,7 +59,7 @@ async function main() {
       // Shows up as an annotation on the GitHub Actions run.
       console.log(`::warning::Could not scrape ${id}, kept its last good data`);
     }
-    if (failed.length === FEEDS.length) {
+    if (allFailed) {
       throw new Error("Every feed failed to scrape");
     }
   } catch (error) {

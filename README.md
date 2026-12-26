@@ -161,6 +161,7 @@ graph LR
    - `scrapeBigFatNerdsGames.ts` - Scrapes Big Fat Nerds team data
    - `scrapeStickAndPuck.ts` - Scrapes open stick and puck sessions at Cairns, Essex and Leddy Park
    - `feeds.ts` - The list of feeds, with the site to check each one against
+     To pause one (e.g. in the off-season), set `paused: true` on it; remove that line to resume
    - `rinkSchedules.ts` - Cairns and Essex schedule fetchers shared by the Druckerman and stick and puck scrapers
 
 2. **Data Processing** (`src/scrapeAndUpload.ts`)

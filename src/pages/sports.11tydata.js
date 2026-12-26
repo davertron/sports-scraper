@@ -89,7 +89,8 @@ function convertToFeedRow(feed, games, status) {
     upcoming: gamesFromFeed(games, feed).filter((game) => game.eventStartTime >= Date.now()).length,
     lastScraped: lastSuccess ? formatDateTime(lastSuccess) : "",
     lastScrapedISO: lastSuccess ? new Date(lastSuccess).toISOString() : "",
-    failedAt: status && !status.ok ? formatDateTime(status.lastAttempt) : "",
+    paused: feed.paused ?? false,
+    failedAt: status && !status.ok && !feed.paused ? formatDateTime(status.lastAttempt) : "",
   };
 }
 
