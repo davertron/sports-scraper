@@ -1,21 +1,38 @@
 import { fileURLToPath } from "node:url";
-import { scrapeDruckermanGames } from "./utils/scrapeDruckermanGames.ts";
+import type { Game } from "./types.ts";
+import type { ScrapeStatus } from "./utils/feeds.ts";
+import { scrapeFeeds } from "./utils/scrapeFeeds.ts";
+import type { Scrapers } from "./utils/scrapeFeeds.ts";
+import { scrapeDruckermanCairns, scrapeDruckermanEssex } from "./utils/scrapeDruckermanGames.ts";
 import { scrapeIcePackGames } from "./utils/scrapeIcePackGames.ts";
-import { scrapeStickAndPuck } from "./utils/scrapeStickAndPuck.ts";
-import { uploadToS3 } from "./utils/s3.ts";
+import {
+  scrapeStickAndPuckCairns,
+  scrapeStickAndPuckEssex,
+  scrapeStickAndPuckLeddy,
+} from "./utils/scrapeStickAndPuck.ts";
+import { getFromS3, uploadJsonToS3, uploadToS3 } from "./utils/s3.ts";
 import { scrapeBigFatNerdsGames } from "./utils/scrapeBigFatNerdsGames.ts";
+
+const STATUS_KEY = "hockey-games/status.json";
+
+const scrapers: Scrapers = {
+  "ice-pack": scrapeIcePackGames,
+  "druckerman-cairns": scrapeDruckermanCairns,
+  "druckerman-essex": scrapeDruckermanEssex,
+  "big-fat-nerds": scrapeBigFatNerdsGames,
+  "stick-and-puck-cairns": scrapeStickAndPuckCairns,
+  "stick-and-puck-essex": scrapeStickAndPuckEssex,
+  "stick-and-puck-leddy": scrapeStickAndPuckLeddy,
+};
 
 async function main() {
   try {
     console.log("Starting hockey data scrape...");
-    const [dGames, iGames, bfngGames, stickAndPuck] = await Promise.all([
-      scrapeDruckermanGames(),
-      scrapeIcePackGames(),
-      scrapeBigFatNerdsGames(),
-      scrapeStickAndPuck(),
-    ]);
-    const games = [...dGames, ...iGames, ...bfngGames, ...stickAndPuck];
-    console.log(`Successfully scraped ${games.length} games`);
+    const { games, status, failed, allFailed } = await scrapeFeeds(scrapers, {
+      loadGames: async () => await getFromS3("hockey-games/latest.json") as Game[],
+      loadStatus: async () => await getFromS3(STATUS_KEY) as ScrapeStatus,
+    });
+    console.log(`Have ${games.length} games in total`);
 
     console.log("Games:", games);
 
@@ -32,7 +49,18 @@ async function main() {
     if (uploaded) {
       console.log("Successfully uploaded new data to S3");
     } else {
-      console.log("Data unchanged, no upload needed");
+      console.log("Data already stored, only refreshed latest.json");
+    }
+
+    // After the games, so the page never claims to be fresher than its data.
+    await uploadJsonToS3(status, STATUS_KEY);
+
+    for (const id of failed) {
+      // Shows up as an annotation on the GitHub Actions run.
+      console.log(`::warning::Could not scrape ${id}, kept its last good data`);
+    }
+    if (allFailed) {
+      throw new Error("Every feed failed to scrape");
     }
   } catch (error) {
     console.error("Error in scrape and upload process:", error);
@@ -42,4 +70,4 @@ async function main() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main();
-} 
+}

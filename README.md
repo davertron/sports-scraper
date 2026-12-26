@@ -160,10 +160,13 @@ graph LR
    - `scrapeIcePackGames.ts` - Scrapes Ice Pack team data  
    - `scrapeBigFatNerdsGames.ts` - Scrapes Big Fat Nerds team data
    - `scrapeStickAndPuck.ts` - Scrapes open stick and puck sessions at Cairns, Essex and Leddy Park
+   - `feeds.ts` - The list of feeds, with the site to check each one against
+     To pause one (e.g. in the off-season), set `paused: true` on it; remove that line to resume
    - `rinkSchedules.ts` - Cairns and Essex schedule fetchers shared by the Druckerman and stick and puck scrapers
 
 2. **Data Processing** (`src/scrapeAndUpload.ts`)
-   - Combines data from all scrapers
+   - Combines data from all scrapers (`src/utils/scrapeFeeds.ts`). Each feed in `src/utils/feeds.ts` is scraped independently: if one fails, its games from the last good scrape are kept and the run only fails if every feed does
+   - Records when each feed was last scraped in `hockey-games/status.json`, shown under "Sources" on the sports page
    - Generates content hash for change detection
    - Uploads to S3 with versioned filenames
 

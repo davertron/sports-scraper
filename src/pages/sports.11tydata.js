@@ -7,6 +7,7 @@
 // declarations, so it never has a reason to open those files.
 const { formatGameTime, formatTime } = await import("../utils/formatters.ts");
 const { overrideGames } = await import("../utils/overrideGames.ts");
+const { FEEDS, gamesFromFeed } = await import("../utils/feeds.ts");
 const { fetchWithRetry } = await import("../utils/fetchWithRetry.ts");
 
 // 'M/d (EEE)' style label, e.g. "5/7 (Wed)" -- matches the old date-fns-tz
@@ -50,6 +51,46 @@ function convertToTableRow(game) {
     rink: game.rink,
     score: game.score || "-",
     cancelled: game.cancelled || false,
+  };
+}
+
+// e.g. "Dec 26, 12:05 AM"
+function formatDateTime(timestampMs) {
+  return new Date(timestampMs).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/New_York",
+  });
+}
+
+async function fetchScrapeStatus() {
+  try {
+    const response = await fetchWithRetry("https://d1msdfi79mlr9u.cloudfront.net/hockey-games/status.json");
+    if (response.ok) {
+      return await response.json();
+    }
+    console.warn(`No scrape status available (status ${response.status})`);
+  } catch (error) {
+    console.warn("Failed to fetch scrape status:", error);
+  }
+  // Only the "last scraped" times are missing then, so still build the page.
+  return {};
+}
+
+function convertToFeedRow(feed, games, status) {
+  const lastSuccess = status?.lastSuccess;
+  return {
+    team: feed.team,
+    teamClass: teamClass(feed.team),
+    source: feed.source,
+    url: feed.url,
+    upcoming: gamesFromFeed(games, feed).filter((game) => game.eventStartTime >= Date.now()).length,
+    lastScraped: lastSuccess ? formatDateTime(lastSuccess) : "",
+    lastScrapedISO: lastSuccess ? new Date(lastSuccess).toISOString() : "",
+    paused: feed.paused ?? false,
+    failedAt: status && !status.ok && !feed.paused ? formatDateTime(status.lastAttempt) : "",
   };
 }
 
@@ -99,5 +140,8 @@ export default async function () {
 
   const teams = [...new Set(games.map((game) => game.team))];
 
-  return { nextThreeWeeks, tableRows, teams };
+  const scrapeStatus = await fetchScrapeStatus();
+  const feeds = FEEDS.map((feed) => convertToFeedRow(feed, games, scrapeStatus[feed.id]));
+
+  return { nextThreeWeeks, tableRows, teams, feeds };
 }

@@ -10,24 +10,37 @@ const FULL_STRIDE_URL = "https://fullstridestaging.com/schedule_nf.php?league=1&
 // "Jul 20 (Mon)9:50 pmCANCELLED" -- strip it out and surface it separately
 // rather than letting it break date parsing.
 const CANCELLED_PATTERN = /cancelled/i;
-const DATE_PATTERN = /^([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})\s*([ap]m)\s+(\d{4})$/i;
+const DATE_PATTERN = /^([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})\s*([ap]m)$/i;
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+// The page doesn't say which year a game is in, and a season can span New
+// Year's. The same date never falls on the same weekday in neighboring years,
+// so the weekday on the page tells us which one it is.
+function yearOf(month: number, day: number, weekday: string): number {
+  const thisYear = Temporal.Now.plainDateISO("America/New_York").year;
+  const dayOfWeek = WEEKDAYS.indexOf(weekday.toLowerCase()) + 1;
+  const year = [thisYear, thisYear + 1, thisYear - 1].find(
+    year => Temporal.PlainDate.from({ year, month, day }).dayOfWeek === dayOfWeek,
+  );
+  return year ?? thisYear;
+}
 
 function parseDate(dateString: string): { startTime: number; cancelled: boolean } {
   const cancelled = CANCELLED_PATTERN.test(dateString);
   // Strip out the day of week part (i.e. Mon) and any cancellation marker to simplify parsing
-  const cleaned = (
-    dateString.replace(/\s*\([^)]+\)/, " ").replace(CANCELLED_PATTERN, "") +
-    " " + (new Date().getFullYear())
-  ).trim();
+  const weekday = dateString.match(/\(([^)]+)\)/)?.[1] ?? "";
+  const cleaned = dateString.replace(/\s*\([^)]+\)/, " ").replace(CANCELLED_PATTERN, "").trim();
   const match = cleaned.match(DATE_PATTERN);
   if (!match) {
     throw new Error(`Unable to parse Ice Pack game date: "${cleaned}"`);
   }
-  const [, monthName, day, hour12, minute, meridiem, year] = match;
+  const [, monthName, day, hour12, minute, meridiem] = match;
+  const month = monthNameToNumber(monthName);
 
   const startTime = zonedMillis({
-    year: Number(year),
-    month: monthNameToNumber(monthName),
+    year: yearOf(month, Number(day), weekday),
+    month,
     day: Number(day),
     hour: to24Hour(Number(hour12), meridiem),
     minute: Number(minute),
@@ -38,6 +51,9 @@ function parseDate(dateString: string): { startTime: number; cancelled: boolean 
 
 export async function scrapeIcePackGames(): Promise<Game[]> {
   const response = await fetchWithRetry(FULL_STRIDE_URL);
+  if (!response.ok) {
+    throw new Error(`Ice Pack schedule page returned status ${response.status}`);
+  }
   const html = await response.text();
 
   const allGames: Game[] = [];
@@ -47,6 +63,14 @@ export async function scrapeIcePackGames(): Promise<Game[]> {
   const $scheduleRows = $(
     "body > font > table > tbody > tr:nth-child(4) > td > table > tbody > tr",
   );
+
+  // Between seasons the site serves the same page with empty tables, and with
+  // broken markup that the selector above doesn't match. That's really "no
+  // games", but anything else without a schedule table isn't.
+  const isEmptySchedulePage = html.includes("League Standings & Schedules") && !html.includes("Ice Pack");
+  if ($scheduleRows.length === 0 && !isEmptySchedulePage) {
+    throw new Error("No schedule table found on the Ice Pack schedule page");
+  }
 
   $scheduleRows.each((index: number, row) => {
     if (index !== 0) {
