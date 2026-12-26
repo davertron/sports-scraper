@@ -11,7 +11,7 @@ process.env.AWS_SECRET_ACCESS_KEY = "test-secret-access-key";
 process.env.AWS_BUCKET_NAME = "test-bucket.example.com";
 process.env.DATA_CLOUDFRONT_DISTRIBUTION_ID = "TESTDISTRIBUTION123";
 
-const { uploadToS3, uploadCalendarToS3, getFromS3 } = await import("../s3.ts");
+const { uploadToS3, uploadJsonToS3, uploadCalendarToS3, getFromS3 } = await import("../s3.ts");
 
 type CapturedRequest = { url: string; method: string; headers: Headers; body: string };
 
@@ -53,15 +53,35 @@ test("getFromS3 issues a path-style GET and parses the JSON body", async () => {
   assert.equal(captured[0].url, "https://s3.us-east-1.amazonaws.com/test-bucket.example.com/hockey-games/latest.json");
 });
 
-test("uploadToS3 skips the upload when the key already exists (HEAD is ok)", async () => {
+test("uploadToS3 only refreshes latest.json when the key already exists (HEAD is ok)", async () => {
   installMockFetch();
   responseOverrides.push({ match: (_url, method) => method === "HEAD", response: () => new Response(null, { status: 200 }) });
 
   const uploaded = await uploadToS3({ some: "data" }, "hockey-games/existing.json");
 
   assert.equal(uploaded, false);
-  assert.equal(captured.length, 1);
-  assert.equal(captured[0].method, "HEAD");
+  // No PUT of the data itself, but latest.json may be pointing at a different
+  // version, so it's still copied over.
+  const [head, copy, invalidate] = captured;
+  assert.equal(captured.length, 3);
+  assert.equal(head.method, "HEAD");
+  assert.match(copy.url, /\/hockey-games\/latest\.json$/);
+  assert.equal(copy.headers.get("x-amz-copy-source"), "/test-bucket.example.com/hockey-games/existing.json");
+  assert.equal(invalidate.method, "POST");
+});
+
+test("uploadJsonToS3 overwrites the file with a short cache time and invalidates it", async () => {
+  installMockFetch();
+
+  await uploadJsonToS3({ a: 1 }, "hockey-games/status.json");
+
+  const [put, invalidate] = captured;
+  assert.equal(captured.length, 2);
+  assert.equal(put.method, "PUT");
+  assert.match(put.url, /\/hockey-games\/status\.json$/);
+  assert.equal(put.headers.get("cache-control"), "public, max-age=60");
+  assert.equal(put.body, '{"a":1}');
+  assert.match(invalidate.body, /<Path>\/hockey-games\/status\.json<\/Path>/);
 });
 
 test("uploadToS3 PUTs new data, then copies it to latest.json, then invalidates CloudFront", async () => {
@@ -87,6 +107,9 @@ test("uploadToS3 PUTs new data, then copies it to latest.json, then invalidates 
   assert.equal(copy.method, "PUT");
   assert.equal(copy.url, "https://s3.us-east-1.amazonaws.com/test-bucket.example.com/hockey-games/latest.json");
   assert.equal(copy.headers.get("x-amz-copy-source"), "/test-bucket.example.com/hockey-games/newhash.json");
+  // Without REPLACE, S3 ignores the cache header on a copy.
+  assert.equal(copy.headers.get("x-amz-metadata-directive"), "REPLACE");
+  assert.equal(copy.headers.get("cache-control"), "public, max-age=60");
 
   assert.equal(invalidate.method, "POST");
   assert.equal(invalidate.url, "https://cloudfront.amazonaws.com/2020-05-31/distribution/TESTDISTRIBUTION123/invalidation");

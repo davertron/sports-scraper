@@ -25,7 +25,7 @@ function makeSession(rink: string, start: string, end: string, sourceId: string)
   };
 }
 
-async function scrapeCairns(): Promise<Game[]> {
+export async function scrapeStickAndPuckCairns(): Promise<Game[]> {
   const events = await fetchCairnsSchedule();
   return events
     .filter(event => STICK_AND_PUCK_PATTERN.test(`${event.EventTypeName ?? ""} | ${event.AccountName}`))
@@ -37,14 +37,14 @@ async function scrapeCairns(): Promise<Game[]> {
     ));
 }
 
-async function scrapeEssex(): Promise<Game[]> {
+export async function scrapeStickAndPuckEssex(): Promise<Game[]> {
   const events = await fetchEssexSchedule("Stick");
   return events
     .filter(event => STICK_AND_PUCK_PATTERN.test(event.name ?? ""))
     .map(event => makeSession("Essex", event.start, event.end, `stickandpuck-essex-${event.id}`));
 }
 
-async function scrapeLeddy(): Promise<Game[]> {
+export async function scrapeStickAndPuckLeddy(): Promise<Game[]> {
   const response = await fetchWithRetry(LEDDY_ICAL_URL);
   const text = await response.text();
   if (!response.ok || !text.includes("BEGIN:VCALENDAR")) {
@@ -74,25 +74,8 @@ async function scrapeLeddy(): Promise<Game[]> {
   return sessions;
 }
 
-// These sessions are a nice-to-have next to the actual games, so one rink's
-// site being down is logged and skipped rather than failing the whole scrape.
-export async function scrapeStickAndPuck(): Promise<Game[]> {
-  const rinks = { Cairns: scrapeCairns, Essex: scrapeEssex, Leddy: scrapeLeddy };
-  const sessions = await Promise.all(
-    Object.entries(rinks).map(async ([rink, scrape]) => {
-      try {
-        const found = await scrape();
-        console.log(`Found ${found.length} stick and puck sessions at ${rink}`);
-        return found;
-      } catch (error) {
-        console.error(`Failed to scrape stick and puck sessions at ${rink}:`, error);
-        return [];
-      }
-    }),
-  );
-  return sessions.flat().sort((a, b) => a.eventStartTime - b.eventStartTime);
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  scrapeStickAndPuck().then(sessions => console.log(sessions)).catch(console.error);
+  for (const scrape of [scrapeStickAndPuckCairns, scrapeStickAndPuckEssex, scrapeStickAndPuckLeddy]) {
+    scrape().then(sessions => console.log(sessions)).catch(console.error);
+  }
 }

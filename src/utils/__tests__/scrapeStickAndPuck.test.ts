@@ -1,6 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { scrapeStickAndPuck } from "../scrapeStickAndPuck.ts";
+import { scrapeStickAndPuckCairns, scrapeStickAndPuckEssex, scrapeStickAndPuckLeddy } from "../scrapeStickAndPuck.ts";
 
 const cairnsHtml = `<script>
 var _onlineScheduleList = [
@@ -49,23 +49,26 @@ function mockFetch({ leddyStatus = 200 } = {}) {
   };
 }
 
-test("scrapeStickAndPuck combines only stick and puck sessions from all three rinks, in order", async () => {
+test("the stick and puck scrapers only return stick and puck sessions at their own rink", async () => {
   mockFetch();
-  const sessions = await scrapeStickAndPuck();
+  const sessions = [
+    ...await scrapeStickAndPuckCairns(),
+    ...await scrapeStickAndPuckEssex(),
+    ...await scrapeStickAndPuckLeddy(),
+  ];
   assert.deepEqual(
     sessions.map(s => [s.sourceId, s.rink, s.team, new Date(s.eventStartTime).toISOString(), new Date(s.eventEndTime).toISOString()]),
     [
-      ["stickandpuck-leddy-5214", "Leddy", "Stick and Puck", "2026-12-23T15:45:00.000Z", "2026-12-23T17:00:00.000Z"],
       ["stickandpuck-cairns-6716068", "Cairns 1", "Stick and Puck", "2026-12-23T21:00:00.000Z", "2026-12-23T22:00:00.000Z"],
       ["stickandpuck-essex-105790", "Essex", "Stick and Puck", "2026-12-24T16:15:00.000Z", "2026-12-24T17:45:00.000Z"],
+      ["stickandpuck-leddy-5214", "Leddy", "Stick and Puck", "2026-12-23T15:45:00.000Z", "2026-12-23T17:00:00.000Z"],
       // Summer session: checks the EDT offset
       ["stickandpuck-leddy-5215", "Leddy", "Stick and Puck", "2027-07-01T14:45:00.000Z", "2027-07-01T16:00:00.000Z"],
     ],
   );
 });
 
-test("scrapeStickAndPuck still returns the other rinks when one fails", async () => {
+test("scrapeStickAndPuckLeddy throws when the calendar isn't available", async () => {
   mockFetch({ leddyStatus: 404 });
-  const sessions = await scrapeStickAndPuck();
-  assert.deepEqual(sessions.map(s => s.rink), ["Cairns 1", "Essex"]);
+  await assert.rejects(scrapeStickAndPuckLeddy());
 });

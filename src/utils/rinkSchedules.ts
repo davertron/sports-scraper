@@ -17,8 +17,7 @@ export async function fetchCairnsSchedule(): Promise<CairnsGame[]> {
   // Extract the JSON data from the script tag
   const match = html.match(/_onlineScheduleList\s*=\s*(\[.*?\]);/s);
   if (!match) {
-    console.warn("No schedule data found on the Cairns schedule page");
-    return [];
+    throw new Error(`No schedule data found on the Cairns schedule page (status ${response.status})`);
   }
   return JSON.parse(match[1]);
 }
@@ -35,8 +34,8 @@ export async function fetchEssexSchedule(searchTerm: string): Promise<EssexEvent
   // Query the full current hockey season (Sept-April) rather than a fixed
   // date range, so this doesn't need manual updates every year. The window
   // is anchored to the season's *start*, not to "today", because the result
-  // of this fetch entirely replaces the stored data set each run (see
-  // scrapeAndUpload.ts) -- a window that rolls forward relative to today
+  // of this fetch entirely replaces the stored Essex data each run (see
+  // scrapeFeeds.ts) -- a window that rolls forward relative to today
   // would drop early-season games (and their scores) once they age out of
   // it, even though the season isn't over yet.
   const today = Temporal.Now.plainDateISO("America/New_York");
@@ -83,5 +82,8 @@ export async function fetchEssexSchedule(searchTerm: string): Promise<EssexEvent
   });
 
   const events = await response.json();
-  return Array.isArray(events) ? events : [];
+  if (!Array.isArray(events)) {
+    throw new Error(`Essex schedule did not return a list of events (status ${response.status})`);
+  }
+  return events;
 }

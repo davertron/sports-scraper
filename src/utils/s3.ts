@@ -18,6 +18,13 @@ const cloudfrontClient = new AwsClient({
   service: "cloudfront",
 });
 
+// The site and calendar builds read these files through CloudFront, which
+// otherwise caches them for up to a day and hands out yesterday's schedule.
+const JSON_HEADERS = {
+  "Content-Type": "application/json",
+  "Cache-Control": "public, max-age=60",
+};
+
 const distributionId = process.env.DATA_CLOUDFRONT_DISTRIBUTION_ID;
 
 function encodeS3Key(key: string): string {
@@ -81,7 +88,12 @@ async function copyToLatestAndInvalidate(sourceKey: string): Promise<void> {
   // Copy to latest.json
   const response = await s3Client.fetch(s3Url(bucket, "hockey-games/latest.json"), {
     method: "PUT",
-    headers: { "x-amz-copy-source": `/${bucket}/${encodeS3Key(sourceKey)}` },
+    headers: {
+      ...JSON_HEADERS,
+      "x-amz-copy-source": `/${bucket}/${encodeS3Key(sourceKey)}`,
+      // Use the headers above instead of the ones stored with the source.
+      "x-amz-metadata-directive": "REPLACE",
+    },
   });
   await assertOk(response, "S3 copy to latest.json");
   console.log(`Successfully copied to s3://${bucket}/hockey-games/latest.json`);
@@ -89,6 +101,9 @@ async function copyToLatestAndInvalidate(sourceKey: string): Promise<void> {
   await invalidateCloudFrontPath("/hockey-games/latest.json");
 }
 
+// Returns false if this exact data was already stored. latest.json is updated
+// either way: the schedule can go back to an earlier version (a game is
+// removed and then restored), and latest.json has to follow it.
 export async function uploadToS3(data: unknown, key: string): Promise<boolean> {
   const bucket = requireBucket();
 
@@ -97,6 +112,7 @@ export async function uploadToS3(data: unknown, key: string): Promise<boolean> {
     const existsResponse = await s3Client.fetch(s3Url(bucket, key), { method: "HEAD" });
     if (existsResponse.ok) {
       console.log("File already exists, skipping upload");
+      await copyToLatestAndInvalidate(key);
       return false;
     }
 
@@ -117,6 +133,17 @@ export async function uploadToS3(data: unknown, key: string): Promise<boolean> {
     console.error("Error uploading to S3:", error);
     throw error;
   }
+}
+
+// Overwrites a JSON file that has a fixed name.
+export async function uploadJsonToS3(data: unknown, key: string): Promise<void> {
+  const response = await s3Client.fetch(s3Url(requireBucket(), key), {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(data),
+  });
+  await assertOk(response, `S3 upload of ${key}`);
+  await invalidateCloudFrontPath(`/${key}`);
 }
 
 export async function uploadCalendarToS3(content: string, key: string): Promise<boolean> {

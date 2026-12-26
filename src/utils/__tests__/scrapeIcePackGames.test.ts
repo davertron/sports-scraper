@@ -43,6 +43,11 @@ test('scrapeIcePackGames should return no games if there are no ice pack games',
     assert.equal(games.length, 0);
 });
 
+test('scrapeIcePackGames should throw when the page has no schedule table', async () => {
+    globalThis.fetch = () => Promise.resolve(new Response("<html><body>Down for maintenance</body></html>"));
+    await assert.rejects(scrapeIcePackGames(), /No schedule table/);
+});
+
 // Clean up after tests
 after(() => {
     globalThis.fetch = originalFetch;

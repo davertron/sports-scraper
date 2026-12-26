@@ -38,6 +38,9 @@ function parseDate(dateString: string): { startTime: number; cancelled: boolean 
 
 export async function scrapeIcePackGames(): Promise<Game[]> {
   const response = await fetchWithRetry(FULL_STRIDE_URL);
+  if (!response.ok) {
+    throw new Error(`Ice Pack schedule page returned status ${response.status}`);
+  }
   const html = await response.text();
 
   const allGames: Game[] = [];
@@ -47,6 +50,12 @@ export async function scrapeIcePackGames(): Promise<Game[]> {
   const $scheduleRows = $(
     "body > font > table > tbody > tr:nth-child(4) > td > table > tbody > tr",
   );
+
+  // There's always at least a header row. Without one this isn't the schedule
+  // page as we know it, which shouldn't be mistaken for "no games".
+  if ($scheduleRows.length === 0) {
+    throw new Error("No schedule table found on the Ice Pack schedule page");
+  }
 
   $scheduleRows.each((index: number, row) => {
     if (index !== 0) {

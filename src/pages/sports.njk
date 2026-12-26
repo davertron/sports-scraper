@@ -108,6 +108,16 @@ permalink: /sports/index.html
     color: #ccc;
   }
 
+  #sourcesTable th:last-child,
+  #sourcesTable td:last-child {
+    text-align: left;
+  }
+
+  .scrape-failed {
+    color: #b00020;
+    font-size: 0.85em;
+  }
+
   .hide {
     display: none;
   }
@@ -174,6 +184,31 @@ permalink: /sports/index.html
             <td>{{ row.teamDisplay }}</td>
             <td>{{ row.rink }}</td>
             <td>{{ 'Cancelled' if row.cancelled else row.score }}</td>
+        </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2 class="text-2xl font-bold my-4">Sources</h2>
+<table id="sourcesTable">
+  <thead>
+    <tr>
+      <th>Team</th>
+      <th>Source</th>
+      <th>Upcoming</th>
+      <th>Last scraped</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for feed in feeds %}
+        <tr class="{{ feed.teamClass }}">
+            <td>{{ feed.team }}</td>
+            <td><a href="{{ feed.url }}" target="_blank" rel="noopener" class="underline">{{ feed.source }}</a></td>
+            <td>{{ feed.upcoming }}</td>
+            <td>
+              {% if feed.lastScraped %}{{ feed.lastScraped }} (<span class="timestamp">{{ feed.lastScrapedISO }}</span>){% else %}Not recorded yet{% endif %}
+              {% if feed.failedAt %}<div class="scrape-failed">Couldn't update on {{ feed.failedAt }}, showing older data</div>{% endif %}
+            </td>
         </tr>
     {% endfor %}
   </tbody>
