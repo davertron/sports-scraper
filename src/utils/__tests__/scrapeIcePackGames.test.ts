@@ -60,7 +60,7 @@ test('scrapeIcePackGames should use the weekday to put games in the right year',
     // In late December, a January game is next year's
     t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-26T12:00:00Z") });
     const html = await readFile("./src/utils/__tests__/__mocks__/icepack-schedule.html", "utf-8");
-    globalThis.fetch = () => Promise.resolve(new Response(html.replace("May 6 (Tue)", "Jan 6 (Wed)")));
+    globalThis.fetch = () => Promise.resolve(new Response(html.replaceAll("May 6 (Tue)", "Jan 6 (Wed)")));
     const games = await scrapeIcePackGames();
     assert.equal(new Date(games[0].eventStartTime).toISOString(), "2027-01-07T02:00:00.000Z");
 });
